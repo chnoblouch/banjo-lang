@@ -1,0 +1,45 @@
+use std.{platform, io.{Read, Write, Error}};
+
+struct TcpClient: Read, Write {
+    var handle: platform.Socket;
+
+    pub func connect(host: StringSlice, port: u32) -> TcpClient except Error {
+        var handle = platform.socket_create(
+            platform.SOCKET_ADDRESS_FAMILY_IPV4,
+            platform.SOCKET_TYPE_STREAM,
+            platform.SOCKET_PROTOCOL_TCP,
+        );
+
+        if handle == platform.SOCKET_INVALID {
+            return Error.last();
+        }
+
+        var connected = platform.socket_connect(handle, host, port);
+
+        if !connected {
+            return Error.new(.CONNECTION_FAILED);
+        }
+
+        return TcpClient { handle };
+    }
+
+    pub func read(mut self, data: Slice[u8]) -> usize except Error {
+        try count in platform.socket_recv(self.handle, data) {
+            return count;
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func write(mut self, data: Slice[u8]) -> usize except Error {
+        try count in platform.socket_send(self.handle, data) {
+            return count;
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func __deinit__(self) {
+        platform.socket_close(self.handle);
+    }
+}

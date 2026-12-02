@@ -396,7 +396,7 @@ meta if IS_UNIX {
         panic("unimplemented on this platform");
     }
 
-    pub func socket_connect(socket: Socket, host: String, port: u32) -> bool {
+    pub func socket_connect(socket: Socket, host: StringSlice, port: u32) -> bool {
         var result: i32;
 
         var addr_hints = posix.Addrinfo {
@@ -425,8 +425,8 @@ meta if IS_UNIX {
         return result == 0;
     }
 
-    pub func socket_send(socket: Socket, buffer: *u8, size: usize) -> usize except ErrorCode {
-        var result = posix.send(socket, buffer, size, posix.MSG_NOSIGNAL);
+    pub func socket_recv(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
+        var result = posix.recv(socket, data.data, data.length, 0);
 
         if result >= 0 {
             return result as usize;
@@ -435,8 +435,8 @@ meta if IS_UNIX {
         }
     }
 
-    pub func socket_recv(socket: Socket, buffer: *u8, size: usize) -> usize except ErrorCode {
-        var result = posix.recv(socket, buffer, size, 0);
+    pub func socket_send(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
+        var result = posix.send(socket, data.data, data.length, posix.MSG_NOSIGNAL);
 
         if result >= 0 {
             return result as usize;

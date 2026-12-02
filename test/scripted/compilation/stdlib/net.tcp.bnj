@@ -1,0 +1,16 @@
+# test:common
+
+use std.net.TcpClient;
+
+# test:subtest
+# test:output "Hello"
+
+func main() {
+    var client = TcpClient.connect("tcpbin.com", 4242).unwrap();
+
+    var buffer: Array[u8] = ['H', 'e', 'l', 'l', 'o', '\n'];
+    client.write(buffer.slice()).unwrap();
+
+    var length = client.read(buffer.slice()).unwrap();
+    print(StringSlice.new(buffer.data(), length).substring(0, length - 1));
+}

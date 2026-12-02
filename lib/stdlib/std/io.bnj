@@ -172,6 +172,7 @@ struct Error: ToString {
         PERMISSION_DENIED,
         ALREADY_EXISTS,
         END_OF_DATA,
+        CONNECTION_FAILED,
         UNKNOWN,
     }
 

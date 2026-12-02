@@ -650,7 +650,7 @@ meta if IS_WINDOWS {
         winapi.ioctlsocket(socket, winapi.FIONBIO, &value);
     }
 
-    pub func socket_connect(socket: Socket, host: String, port: u32) -> bool {
+    pub func socket_connect(socket: Socket, host: StringSlice, port: u32) -> bool {
         var result: i32;
 
         var addr_hints = winapi.Addrinfo {
@@ -678,8 +678,8 @@ meta if IS_WINDOWS {
         return result == 0;
     }
 
-    pub func socket_send(socket: Socket, buffer: *u8, size: usize) -> usize except ErrorCode {
-        var result = winapi.send(socket, buffer, size as i32, 0);
+    pub func socket_recv(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
+        var result = winapi.recv(socket, data.data, data.length as i32, 0);
         if result >= 0 {
             return result as usize;
         } else {
@@ -687,8 +687,8 @@ meta if IS_WINDOWS {
         }
     }
 
-    pub func socket_recv(socket: Socket, buffer: *u8, size: usize) -> usize except ErrorCode {
-        var result = winapi.recv(socket, buffer, size as i32, 0);
+    pub func socket_send(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
+        var result = winapi.send(socket, data.data, data.length as i32, 0);
         if result >= 0 {
             return result as usize;
         } else {
