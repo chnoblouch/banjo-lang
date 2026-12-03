@@ -74,11 +74,30 @@ meta if config.OS == config.EMSCRIPTEN {
     const CLOCK_REALTIME: ClockId = 0;
     const CLOCK_MONOTONIC: ClockId = 1;
 
+    # TODO
     struct Sockaddr {
         var family: u16;
         var data: [u8; 14];
     }
 
+    # TODO
+    struct SockaddrIn {
+        var family: u16;
+        var port: u16;
+        var addr_: u32;
+        var zero: [u8; 8];
+    }
+
+    # TODO
+    struct SockaddrIn6 {
+        var family: u16;
+        var port: u16;
+        var flowinfo: u32;
+        var addr_: [u8; 16];
+        var scope_id: u32;
+    }
+
+    # TODO
     struct Addrinfo {
         var flags: i32;
         var family: i32;
@@ -90,16 +109,18 @@ meta if config.OS == config.EMSCRIPTEN {
         var next: *Addrinfo;
     }
 
-    const MSG_NOSIGNAL: i32 = 0x4000;  # TODO
-    const AF_INET: i32 = 2;  # TODO
-    const AF_INET6: i32 = 10;  # TODO
-    const SOCK_STREAM: i32 = 1;  # TODO
-    const SOCK_DGRAM: i32 = 2;  # TODO
-    const IPPROTO_TCP: i32 = 6;  # TODO
-    const IPPROTO_UDP: i32 = 17;  # TODO
-    const SHUT_RD: i32 = 0;  # TODO
-    const SHUT_WR: i32 = 1;  # TODO
-    const SHUT_RDWR: i32 = 2;  # TODO
+    # TODO
+    const MSG_NOSIGNAL: i32 = 0x4000;
+    const AF_INET: i32 = 2;
+    const AF_INET6: i32 = 10;
+    const SOCK_STREAM: i32 = 1;
+    const SOCK_DGRAM: i32 = 2;
+    const IPPROTO_TCP: i32 = 6;
+    const IPPROTO_UDP: i32 = 17;
+    const SHUT_RD: i32 = 0;
+    const SHUT_WR: i32 = 1;
+    const SHUT_RDWR: i32 = 2;
+    const SOMAXCONN: i32 = 4096;
 
     const RTLD_LAZY: i32 = 0x00000001;
     const RTLD_NOW: i32 = 0x00000002;

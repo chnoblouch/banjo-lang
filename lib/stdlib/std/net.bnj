@@ -3,24 +3,16 @@ use std.{platform, io.{Read, Write, Error}};
 struct TcpClient: Read, Write {
     var handle: platform.Socket;
 
-    pub func connect(host: StringSlice, port: u32) -> TcpClient except Error {
-        var handle = platform.socket_create(
-            platform.SOCKET_ADDRESS_FAMILY_IPV4,
-            platform.SOCKET_TYPE_STREAM,
-            platform.SOCKET_PROTOCOL_TCP,
-        );
-
-        if handle == platform.SOCKET_INVALID {
-            return Error.last();
+    pub func connect(host: StringSlice, port: u16) -> TcpClient except Error {
+        try handle in platform.socket_create_tcp() {
+            try _ in platform.socket_connect(handle, host, port) {
+                return TcpClient { handle };
+            } except error: platform.ErrorCode {
+                return Error.from_platform(error);
+            }
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
         }
-
-        var connected = platform.socket_connect(handle, host, port);
-
-        if !connected {
-            return Error.new(.CONNECTION_FAILED);
-        }
-
-        return TcpClient { handle };
     }
 
     pub func read(mut self, data: Slice[u8]) -> usize except Error {
@@ -34,6 +26,62 @@ struct TcpClient: Read, Write {
     pub func write(mut self, data: Slice[u8]) -> usize except Error {
         try count in platform.socket_send(self.handle, data) {
             return count;
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func local_address(self) -> (String, u16) except Error {
+        try address in platform.socket_local_address(self.handle) {
+            return address;
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func remote_address(self) -> (String, u16) except Error {
+        try address in platform.socket_remote_address(self.handle) {
+            return address;
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func __deinit__(self) {
+        platform.socket_close(self.handle);
+    }
+}
+
+struct TcpListener {
+    var handle: platform.Socket;
+
+    pub func start(host: StringSlice, port: u16) -> TcpListener except Error {
+        try handle in platform.socket_create_tcp() {
+            try _ in platform.socket_bind(handle, host, port) {
+                try _ in platform.socket_listen(handle) {
+                    return TcpListener { handle };
+                } except error: platform.ErrorCode {
+                    return Error.from_platform(error);
+                }
+            } except error: platform.ErrorCode {
+                return Error.from_platform(error);
+            }
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func accept(self) -> TcpClient except Error {
+        try handle in platform.socket_accept(self.handle) {
+            return TcpClient { handle };
+        } except error: platform.ErrorCode {
+            return Error.from_platform(error);
+        }
+    }
+
+    pub func address(self) -> (String, u16) except Error {
+        try address in platform.socket_local_address(self.handle) {
+            return address;
         } except error: platform.ErrorCode {
             return Error.from_platform(error);
         }

@@ -20,14 +20,6 @@ meta if IS_UNIX {
     type Socket = i32;
     type DynLib = addr;
 
-    const SOCKET_INVALID: Socket = -1;
-    const SOCKET_ADDRESS_FAMILY_IPV4: i32 = posix.AF_INET;
-    const SOCKET_ADDRESS_FAMILY_IPV6: i32 = posix.AF_INET6;
-    const SOCKET_TYPE_STREAM: i32 = posix.SOCK_STREAM;
-    const SOCKET_TYPE_DATAGRAM: i32 = posix.SOCK_DGRAM;
-    const SOCKET_PROTOCOL_TCP: i32 = posix.IPPROTO_TCP;
-    const SOCKET_PROTOCOL_UDP: i32 = posix.IPPROTO_UDP;
-
     pub func error_last() -> ErrorCode {
         return ErrorCode { value: *posix.errno() };
     }
@@ -387,8 +379,56 @@ meta if IS_UNIX {
         return 1000000000;
     }
 
-    pub func socket_create(address_family: i32, socket_type: i32, protocol: i32) -> Socket {
-        return posix.socket(address_family, socket_type, protocol);
+    pub func socket_create_tcp() -> Socket except ErrorCode {
+        var result = posix.socket(posix.AF_INET, posix.SOCK_STREAM, posix.IPPROTO_TCP);
+
+        if result != -1 {
+            return result;
+        } else {
+            return error_last();
+        }
+    }
+
+    pub func socket_local_address(socket: Socket) -> (String, u16) except ErrorCode {
+        var max_length = meta(posix.SockaddrIn6).size;
+        var addr_ = memory.alloc(max_length) as *posix.Sockaddr;
+        var length = max_length as u32;
+
+        var result = posix.getsockname(socket, addr_, &length);
+
+        if result == -1 {
+            return error_last();
+        }
+
+        if length as usize > max_length {
+            memory.free(addr_);
+            return ErrorCode { value: 0 };  # TODO
+        }
+
+        var serialized = serialize_socket_addr(addr_);
+        memory.free(addr_);
+        return serialized;
+    }
+
+    pub func socket_remote_address(socket: Socket) -> (String, u16) except ErrorCode {
+        var max_length = meta(posix.SockaddrIn6).size;
+        var addr_ = memory.alloc(max_length) as *posix.Sockaddr;
+        var length = max_length as u32;
+
+        var result = posix.getpeername(socket, addr_, &length);
+
+        if result == -1 {
+            return error_last();
+        }
+
+        if length as usize > max_length {
+            memory.free(addr_);
+            return ErrorCode { value: 0 };  # TODO
+        }
+
+        var serialized = serialize_socket_addr(addr_);
+        memory.free(addr_);
+        return serialized;
     }
 
     pub func socket_set_blocking(socket: Socket, blocking: bool) {
@@ -396,33 +436,34 @@ meta if IS_UNIX {
         panic("unimplemented on this platform");
     }
 
-    pub func socket_connect(socket: Socket, host: StringSlice, port: u32) -> bool {
-        var result: i32;
+    pub func socket_bind(socket: Socket, host: StringSlice, port: u16) -> void except ErrorCode {
+        var addr_info = resolve_socket_addr(host, port);
 
-        var addr_hints = posix.Addrinfo {
-            flags: 0,
-            family: 0,
-            socktype: 0,
-            protocol: 0,
-            addrlen: 0,
-            addr_: null,
-            canonname: null,
-            next: null,
-        };
-
-        var host_cstring = host.to_cstring();
-        var port_cstring = to_string(port).to_cstring();
-
-        var addr_info: *posix.Addrinfo;
-        result = posix.getaddrinfo(host_cstring.data(), port_cstring.data(), &addr_hints, &addr_info);
-
-        if result != 0 {
-            return false;
+        if addr_info == null {
+            return ErrorCode { value: 0 };  # TODO
         }
 
-        result = posix.connect(socket, addr_info.addr_, addr_info.addrlen);
+        var result = posix.bind(socket, addr_info.addr_, addr_info.addrlen);
         posix.freeaddrinfo(addr_info);
-        return result == 0;
+
+        if result == -1 {
+            return error_last();
+        }
+    }
+
+    pub func socket_connect(socket: Socket, host: StringSlice, port: u16) -> void except ErrorCode {
+        var addr_info = resolve_socket_addr(host, port);
+
+        if addr_info == null {
+            return ErrorCode { value: 0 };  # TODO
+        }
+
+        var result = posix.connect(socket, addr_info.addr_, addr_info.addrlen);
+        posix.freeaddrinfo(addr_info);
+
+        if result == -1 {
+            return error_last();
+        }
     }
 
     pub func socket_recv(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
@@ -440,6 +481,24 @@ meta if IS_UNIX {
 
         if result >= 0 {
             return result as usize;
+        } else {
+            return error_last();
+        }
+    }
+
+    pub func socket_listen(socket: Socket) -> void except ErrorCode {
+        var result = posix.listen(socket, posix.SOMAXCONN);
+
+        if result == -1 {
+            return error_last();
+        }
+    }
+
+    pub func socket_accept(socket: Socket) -> Socket except ErrorCode {
+        var result = posix.accept(socket, null, null);
+
+        if result >= 0 {
+            return result;
         } else {
             return error_last();
         }
@@ -466,5 +525,56 @@ meta if IS_UNIX {
 
     pub func dynlib_close(dynlib: DynLib) {
         posix.dlclose(dynlib);
+    }
+
+    func resolve_socket_addr(host: StringSlice, port: u16) -> *posix.Addrinfo {
+        var addr_hints = posix.Addrinfo {
+            flags: 0,
+            family: 0,
+            socktype: 0,
+            protocol: 0,
+            addrlen: 0,
+            addr_: null,
+            canonname: null,
+            next: null,
+        };
+
+        var host_cstring = host.to_cstring();
+        var port_cstring = to_string(port).to_cstring();
+
+        var addr_info: *posix.Addrinfo;
+        var result = posix.getaddrinfo(host_cstring.data(), port_cstring.data(), &addr_hints, &addr_info);
+
+        if result == 0 {
+            return addr_info;
+        } else {
+            return null;
+        }
+    }
+
+    func serialize_socket_addr(addr_: *posix.Sockaddr) -> (String, u16) except ErrorCode {
+        var ntop_buffer: [u8; 32] = undefined;
+        var ntop_result: *u8 = 0;
+        var port: u16 = 0;
+
+        if addr_.family as i32 == posix.AF_INET {
+            var addr_ipv4 = addr_ as *posix.SockaddrIn;
+            ntop_result = posix.inet_ntop(posix.AF_INET, &addr_ipv4.addr_, &ntop_buffer[0], 32);
+            port = posix.ntohs(addr_ipv4.port);
+        } else if addr_.family as i32 == posix.AF_INET6 {
+            var addr_ipv6 = addr_ as *posix.SockaddrIn6;
+            ntop_result = posix.inet_ntop(posix.AF_INET6, &addr_ipv6.addr_, &ntop_buffer[0], 32);
+            port = posix.ntohs(addr_ipv6.port)
+        } else {
+            # TODO
+            return ErrorCode { value: 0 };
+        }
+
+        if ntop_result == null {
+            return error_last();
+        }
+
+        var host = String.from_cstring(&ntop_buffer[0]);
+        return (host, port);
     }
 }

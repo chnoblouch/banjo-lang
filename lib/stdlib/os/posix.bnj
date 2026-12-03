@@ -37,6 +37,8 @@ meta if config.OS == config.LINUX {
         CLOCK_REALTIME,
         CLOCK_MONOTONIC,
         Sockaddr,
+        SockaddrIn,
+        SockaddrIn6,
         Addrinfo,
         MSG_NOSIGNAL,
         AF_INET,
@@ -48,6 +50,7 @@ meta if config.OS == config.LINUX {
         SHUT_RD,
         SHUT_WR,
         SHUT_RDWR,
+        SOMAXCONN,
         RTLD_LAZY,
         RTLD_NOW,
     };
@@ -86,6 +89,8 @@ meta if config.OS == config.LINUX {
         CLOCK_REALTIME,
         CLOCK_MONOTONIC,
         Sockaddr,
+        SockaddrIn,
+        SockaddrIn6,
         Addrinfo,
         MSG_NOSIGNAL,
         AF_INET,
@@ -97,6 +102,7 @@ meta if config.OS == config.LINUX {
         SHUT_RD,
         SHUT_WR,
         SHUT_RDWR,
+        SOMAXCONN,
         RTLD_LAZY,
         RTLD_NOW,
     };
@@ -135,6 +141,8 @@ meta if config.OS == config.LINUX {
         CLOCK_REALTIME,
         CLOCK_MONOTONIC,
         Sockaddr,
+        SockaddrIn,
+        SockaddrIn6,
         Addrinfo,
         MSG_NOSIGNAL,
         AF_INET,
@@ -146,6 +154,7 @@ meta if config.OS == config.LINUX {
         SHUT_RD,
         SHUT_WR,
         SHUT_RDWR,
+        SOMAXCONN,
         RTLD_LAZY,
         RTLD_NOW,
     };
@@ -187,12 +196,22 @@ meta if os.IS_UNIX {
     native func get_nprocs() -> i32;
     native func clock_gettime(clk_id: ClockId, tp: *Timespec) -> i32;
     native func socket(socket_family: i32, socket_type: i32, protocol: i32) -> i32;
+    native func bind(sockfd: i32, addr_: *Sockaddr, addrlen: u32) -> i32;
     native func connect(sockfd: i32, addr_: *Sockaddr, addrlen: u32) -> i32;
     native func send(sockfd: i32, buf: addr, len: usize, flags: i32) -> i64;  # TODO: isize
     native func recv(sockfd: i32, buf: addr, len: usize, flags: i32) -> i64;  # TODO: isize
+    native func listen(sockfd: i32, backlog: i32) -> i32;
+    native func accept(sockfd: i32, addr_: *Sockaddr, addrlen: *u32) -> i32;
     native func shutdown(sockfd: i32, how: i32) -> i32;
+    native func getsockname(sockfd: i32, addr_: *Sockaddr, addrlen: *u32) -> i32;
+    native func getpeername(sockfd: i32, addr_: *Sockaddr, addrlen: *u32) -> i32;
     native func getaddrinfo(node: *u8, service: *u8, hints: *Addrinfo, res: **Addrinfo) -> i32;
     native func freeaddrinfo(res: *Addrinfo);
+    native func inet_ntop(af: i32, src: addr, dst: *u8, size: u32) -> *u8;
+    native func htons(hostshort: u16) -> u16;
+    native func htonl(hostlong: u32) -> u32;
+    native func ntohs(netshort: u16) -> u16;
+    native func ntohl(netlong: u32) -> u32;
     native func dlopen(path: *u8, flags: i32) -> addr;
     native func dlsym(handle: addr, symbol: *u8) -> addr;
     native func dlclose(handle: addr) -> i32;

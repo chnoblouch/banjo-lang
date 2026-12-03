@@ -58,6 +58,10 @@ SKIPPED_TESTS_WASM = set([
     "stdlib.stack_trace.1",
     "stdlib.stack_trace.2",
     "stdlib.stack_trace.3",
+    "stdlib.net.tcp.0",
+    "stdlib.net.tcp.1",
+    "stdlib.net.tcp.2",
+    "stdlib.net.tcp.3",
 ])
 
 SKIPPED_TESTS_OPTIMIZED = set([

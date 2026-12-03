@@ -115,6 +115,21 @@ meta if config.OS == config.LINUX {
         var data: [u8; 14];
     }
 
+    struct SockaddrIn {
+        var family: u16;
+        var port: u16;
+        var addr_: u32;
+        var zero: [u8; 8];
+    }
+
+    struct SockaddrIn6 {
+        var family: u16;
+        var port: u16;
+        var flowinfo: u32;
+        var addr_: [u8; 16];
+        var scope_id: u32;
+    }
+
     struct Addrinfo {
         var flags: i32;
         var family: i32;
@@ -136,6 +151,7 @@ meta if config.OS == config.LINUX {
     const SHUT_RD: i32 = 0;
     const SHUT_WR: i32 = 1;
     const SHUT_RDWR: i32 = 2;
+    const SOMAXCONN: i32 = 4096;
 
     const RTLD_LAZY: i32 = 0x00000001;
     const RTLD_NOW: i32 = 0x00000002;

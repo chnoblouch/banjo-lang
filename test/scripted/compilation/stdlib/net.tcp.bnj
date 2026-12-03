@@ -1,9 +1,7 @@
-# test:common
-
-use std.net.TcpClient;
-
 # test:subtest
 # test:output "Hello"
+
+use std.net.TcpClient;
 
 func main() {
     var client = TcpClient.connect("tcpbin.com", 4242).unwrap();
@@ -13,4 +11,76 @@ func main() {
 
     var length = client.read(buffer.slice()).unwrap();
     print(StringSlice.new(buffer.data(), length).substring(0, length - 1));
+}
+
+# test:subtest
+# test:output "45.79.112.203:4242"
+
+use std.net.TcpClient;
+
+func main() {
+    var client = TcpClient.connect("45.79.112.203", 4242).unwrap();
+    var address = client.remote_address().unwrap();
+
+    print(address.0);
+    print(':');
+    print(address.1);
+}
+
+# test:subtest
+# test:output "127.0.0.1:59329"
+
+use std.net.TcpListener;
+
+func main() {
+    var socket = TcpListener.start("127.0.0.1", 59329).unwrap();
+    var address = socket.address().unwrap();
+
+    print(address.0);
+    print(':');
+    print(address.1);
+}
+
+# test:subtest
+# test:output "request,response"
+
+use std.{net.{TcpClient, TcpListener}, sync.Channel, thread.Thread};
+
+func listen(port_channel: *Channel[u16]) {
+    var listener = TcpListener.start("127.0.0.1", 0).unwrap();
+
+    var address = listener.address().unwrap();
+    port_channel.push(address.1);
+
+    var client = listener.accept().unwrap();
+
+    var buffer = Array[u8].sized(16);
+    var length = client.read(buffer.slice()).unwrap();
+
+    print(StringSlice.new(buffer.data(), length));
+    print(',');
+
+    buffer = ['r', 'e', 's', 'p', 'o', 'n', 's', 'e'];
+    client.write(buffer.slice()).unwrap();
+}
+
+func main() {
+    var port_channel = Channel[u16].new();
+    var port_channel_ref = &port_channel;
+
+    var thread = Thread.spawn(|| {
+        listen(port_channel_ref);
+    });
+
+    var port = port_channel.pull();
+    var client = TcpClient.connect("127.0.0.1", port).unwrap();
+
+    var buffer: Array[u8] = ['r', 'e', 'q', 'u', 'e', 's', 't'];
+    client.write(buffer.slice()).unwrap();
+
+    buffer = Array[u8].sized(16);
+    var length = client.read(buffer.slice()).unwrap();
+
+    print(StringSlice.new(buffer.data(), length));
+    thread.join();
 }
