@@ -56,3 +56,12 @@ func main() {
     
     while a {}
 }
+
+# test:subtest
+# test:error 66:9 "expected 'bool', got 'i32'"
+
+func main() {
+    var a: i32 = 10;
+    
+    if !a {}
+}

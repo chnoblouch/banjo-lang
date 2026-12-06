@@ -812,18 +812,18 @@ Result ExprAnalyzer::analyze_unary_expr(sir::UnaryExpr &unary_expr, sir::Expr &o
         return analyze_unary_expr_generic(unary_expr, *generic_param, out_expr);
     }
 
+    if (unary_expr.op == sir::UnaryOp::NOT && !value_type.is_primitive_type(sir::Primitive::BOOL)) {
+        analyzer.report_generator.report_err_expected_bool(unary_expr.value);
+        return Result::ERROR;
+    }
+
     switch (unary_op_impl(unary_expr.op, value_type)) {
         case OperatorImpl::BUILTIN: return analyze_unary_expr_builtin(unary_expr);
         case OperatorImpl::OVERLOAD: return analyze_unary_expr_overload(unary_expr, out_expr);
         case OperatorImpl::NONE: break;
     }
 
-    if (unary_expr.op == sir::UnaryOp::NOT) {
-        analyzer.report_generator.report_err_expected_bool(unary_expr.value);
-    } else {
-        analyzer.report_generator.report_err_cannot_apply_operator(unary_expr);
-    }
-
+    analyzer.report_generator.report_err_cannot_apply_operator(unary_expr);
     return Result::ERROR;
 }
 
@@ -2555,6 +2555,7 @@ ExprAnalyzer::OperatorImpl ExprAnalyzer::binary_op_impl(sir::BinaryOp op, sir::E
 ExprAnalyzer::OperatorImpl ExprAnalyzer::unary_op_impl(sir::UnaryOp op, sir::Expr type) {
     switch (op) {
         case sir::UnaryOp::ADDR:
+        case sir::UnaryOp::NOT:
         case sir::UnaryOp::REF:
         case sir::UnaryOp::REF_MUT:
         case sir::UnaryOp::SHARE: return OperatorImpl::BUILTIN;
