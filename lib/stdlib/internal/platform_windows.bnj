@@ -248,7 +248,7 @@ meta if IS_WINDOWS {
         try result in write_console_utf16(stream.handle, data_utf16.slice()) {
             # TODO: Calculate the actual number of bytes written.
             return data.length;
-        } except error: ErrorCode {
+        } except error {
             return error;
         }
     }

@@ -472,7 +472,6 @@ TryStmt *Cloner::clone_try_stmt(const TryStmt &try_stmt) {
         except_branch = TryExceptBranch{
             .ast_node = try_stmt.except_branch->ast_node,
             .ident = clone_ident(try_stmt.except_branch->ident),
-            .type = clone_expr(try_stmt.except_branch->type),
             .block = mod.create(clone_block(*try_stmt.except_branch->block)),
         };
     }

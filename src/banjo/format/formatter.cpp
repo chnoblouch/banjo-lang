@@ -793,16 +793,12 @@ void Formatter::format_try_success_branch(ASTNode *node, WhitespaceKind whitespa
 
 void Formatter::format_try_except_branch(ASTNode *node, WhitespaceKind whitespace) {
     ASTNode *name_node = node->first_child;
-    ASTNode *type_node = name_node->next_sibling;
-    ASTNode *block_node = type_node->next_sibling;
+    ASTNode *block_node = name_node->next_sibling;
 
     unsigned tkn_except = node->tokens[0];
-    unsigned tkn_colon = node->tokens[1];
 
     ensure_space_after(tkn_except);
-    format_node(name_node, WhitespaceKind::NONE);
-    ensure_space_after(tkn_colon);
-    format_node(type_node, WhitespaceKind::SPACE);
+    format_node(name_node, WhitespaceKind::SPACE);
     format_node(block_node, whitespace);
 }
 

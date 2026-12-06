@@ -225,7 +225,7 @@ struct StdReadStream: Read {
     pub func read(mut self, data: Slice[u8]) -> usize except Error {
         try result in platform.io_stdio_read(&self.stream, data) {
             return result;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -244,7 +244,7 @@ struct StdWriteStream: Write {
     pub func write(mut self, data: Slice[u8]) -> usize except Error {
         try result in platform.io_stdio_write(&self.stream, data) {
             return result;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }

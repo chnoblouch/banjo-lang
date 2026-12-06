@@ -5,7 +5,7 @@ func main() {
     
     try value in optional {
         print("value");
-    } except error: i32 {
+    } except error {
         print("error");
     }
 }

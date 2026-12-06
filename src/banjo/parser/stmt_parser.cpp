@@ -194,15 +194,6 @@ ParseResult StmtParser::parse_try() {
             return node.build_error();
         }
 
-        error_case_node.consume(); // Consume ':'
-
-        result = parser.parse_type();
-        if (result.is_valid) {
-            error_case_node.append_child(result.node);
-        } else {
-            return node.build_error();
-        }
-
         error_case_node.append_child(parser.parse_stmt_block().node);
         node.append_child(error_case_node.build(AST_TRY_EXCEPT_BRANCH));
     } else if (stream.get()->is(TKN_ELSE)) {

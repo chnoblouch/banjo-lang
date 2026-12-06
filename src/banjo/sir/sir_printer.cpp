@@ -478,7 +478,6 @@ void Printer::print_try_stmt(const TryStmt &try_stmt) {
     if (try_stmt.except_branch) {
         BEGIN_OBJECT("TryExceptBranch");
         PRINT_FIELD("ident", try_stmt.except_branch->ident.value);
-        PRINT_EXPR_FIELD("type", try_stmt.except_branch->type);
         PRINT_BLOCK_FIELD("block", *try_stmt.except_branch->block);
         END_OBJECT();
     } else {

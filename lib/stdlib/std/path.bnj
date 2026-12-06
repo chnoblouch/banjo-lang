@@ -33,7 +33,7 @@ struct Path: ToString, ToRepr {
     pub func canonical(self) -> Path except Error {
         try string in platform.path_canonical(self.path.slice()) {
             return Path.from(string);
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -65,7 +65,7 @@ struct Path: ToString, ToRepr {
     pub func exists(self) -> bool except Error {
         try result in platform.path_exists(builtin.pointer_to(self.path)) {
             return result;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -75,7 +75,7 @@ struct Path: ToString, ToRepr {
 
         try result in platform.path_is_file(builtin.pointer_to(self.path)) {
             return result;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -83,7 +83,7 @@ struct Path: ToString, ToRepr {
     pub func is_dir(self) -> bool except Error {
         try result in platform.path_is_dir(builtin.pointer_to(self.path)) {
             return result;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -99,7 +99,7 @@ struct Path: ToString, ToRepr {
             }
 
             return paths;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }

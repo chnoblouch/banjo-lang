@@ -33,7 +33,7 @@ struct File: Read, Write, Seek {
 
         try handle in platform.file_open(path_string.slice, mode, access) {
             return File { handle };   
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -59,7 +59,7 @@ struct File: Read, Write, Seek {
     pub func read(mut self, data: Slice[u8]) -> usize except Error {
         try count in platform.file_read(self.handle, data) {
             return count;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -67,7 +67,7 @@ struct File: Read, Write, Seek {
     pub func write(mut self, data: Slice[u8]) -> usize except Error {
         try count in platform.file_write(self.handle, data) {
             return count;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -75,7 +75,7 @@ struct File: Read, Write, Seek {
     pub func position(self) -> u64 except Error {
         try position in platform.file_position(self.handle) {
             return position;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -83,7 +83,7 @@ struct File: Read, Write, Seek {
     pub func seek(mut self, offset: i64, origin: Seek.Origin) -> u64 except Error {
         try position in platform.file_seek(self.handle, offset, origin) {
             return position;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }

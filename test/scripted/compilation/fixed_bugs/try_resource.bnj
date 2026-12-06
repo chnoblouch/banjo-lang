@@ -42,7 +42,7 @@ func main() {
     
     try value in result {
         print('s');
-    } except error: Resource {
+    } except error {
         print('e');
     }
     

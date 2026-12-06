@@ -1145,7 +1145,6 @@ struct TrySuccessBranch {
 struct TryExceptBranch {
     ASTNode *ast_node;
     Ident ident;
-    Expr type;
     Block *block;
 };
 

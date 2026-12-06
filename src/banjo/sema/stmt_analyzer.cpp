@@ -292,39 +292,31 @@ void StmtAnalyzer::analyze_try_stmt(sir::TryStmt &try_stmt, sir::Stmt &out_stmt)
 
     if (try_stmt.except_branch) {
         if (unwrap_error_func) {
-            ExprAnalyzer(analyzer).analyze_type(try_stmt.except_branch->type);
-
-            sir::Block *except_block = analyzer.create(
-                sir::Block{
-                    .ast_node = nullptr,
-                    .stmts{
-                        analyzer.create(
-                            sir::VarStmt{
-                                .ast_node = nullptr,
-                                .local{
-                                    .name = try_stmt.except_branch->ident,
-                                    .type = nullptr,
-                                },
-                                .value = sir::create_call(
-                                    analyzer.get_mod(),
-                                    sir::Concrete<sir::FuncDef>{
-                                        .def = unwrap_error_func,
-                                        .generic_args = specialization->generic_args,
-                                    },
-                                    analyzer.create_array<sir::Expr>({result_ref_expr})
-                                ),
-                            }
+            sir::Block *except_block = analyzer.create<sir::Block>({
+                .ast_node = nullptr,
+                .stmts{
+                    analyzer.create<sir::VarStmt>({
+                        .ast_node = nullptr,
+                        .local{
+                            .name = try_stmt.except_branch->ident,
+                            .type = nullptr,
+                        },
+                        .value = sir::create_call(
+                            analyzer.get_mod(),
+                            sir::Concrete<sir::FuncDef>{
+                                .def = unwrap_error_func,
+                                .generic_args = specialization->generic_args,
+                            },
+                            analyzer.create_array<sir::Expr>({result_ref_expr})
                         ),
-                        try_stmt.except_branch->block,
-                    },
-                    .symbol_table = analyzer.create(
-                        sir::SymbolTable{
-                            .parent = wrapper_block->symbol_table,
-                            .symbols = {},
-                        }
-                    ),
-                }
-            );
+                    }),
+                    try_stmt.except_branch->block,
+                },
+                .symbol_table = analyzer.create<sir::SymbolTable>({
+                    .parent = wrapper_block->symbol_table,
+                    .symbols = {},
+                }),
+            });
 
             try_stmt.except_branch->block->symbol_table->parent = except_block->symbol_table;
             analyze_block(*except_block);

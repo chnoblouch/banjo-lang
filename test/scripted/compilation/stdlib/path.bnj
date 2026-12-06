@@ -180,7 +180,7 @@ func main() {
     
     try _ in path.create_dir() {
         print("ok");
-    } except error: Error {
+    } except error {
         print(error.kind);
     }
 
@@ -188,7 +188,7 @@ func main() {
     
     try _ in path.create_dir() {
         print("ok");
-    } except error: Error {
+    } except error {
         print(error.kind);
     }
 
@@ -201,7 +201,7 @@ func main() {
 func main() {
     try _ in Path.from("file").remove_file() {
         print("ok");
-    } except error: Error {
+    } except error {
         print(error.kind);
     }
 
@@ -209,7 +209,7 @@ func main() {
 
     try _ in Path.from("directory").remove_dir() {
         print("ok");
-    } except error: Error {
+    } except error {
         print(error.kind);
     }
 }

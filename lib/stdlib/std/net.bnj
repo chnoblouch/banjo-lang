@@ -7,10 +7,10 @@ struct TcpClient: Read, Write {
         try handle in platform.socket_create_tcp() {
             try _ in platform.socket_connect(handle, host, port) {
                 return TcpClient { handle };
-            } except error: platform.ErrorCode {
+            } except error {
                 return Error.from_platform(error);
             }
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -18,7 +18,7 @@ struct TcpClient: Read, Write {
     pub func read(mut self, data: Slice[u8]) -> usize except Error {
         try count in platform.socket_recv(self.handle, data) {
             return count;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -26,7 +26,7 @@ struct TcpClient: Read, Write {
     pub func write(mut self, data: Slice[u8]) -> usize except Error {
         try count in platform.socket_send(self.handle, data) {
             return count;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -34,7 +34,7 @@ struct TcpClient: Read, Write {
     pub func local_address(self) -> (String, u16) except Error {
         try address in platform.socket_local_address(self.handle) {
             return address;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -42,7 +42,7 @@ struct TcpClient: Read, Write {
     pub func remote_address(self) -> (String, u16) except Error {
         try address in platform.socket_remote_address(self.handle) {
             return address;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -60,13 +60,13 @@ struct TcpListener {
             try _ in platform.socket_bind(handle, host, port) {
                 try _ in platform.socket_listen(handle) {
                     return TcpListener { handle };
-                } except error: platform.ErrorCode {
+                } except error {
                     return Error.from_platform(error);
                 }
-            } except error: platform.ErrorCode {
+            } except error {
                 return Error.from_platform(error);
             }
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -74,7 +74,7 @@ struct TcpListener {
     pub func accept(self) -> TcpClient except Error {
         try handle in platform.socket_accept(self.handle) {
             return TcpClient { handle };
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }
@@ -82,7 +82,7 @@ struct TcpListener {
     pub func address(self) -> (String, u16) except Error {
         try address in platform.socket_local_address(self.handle) {
             return address;
-        } except error: platform.ErrorCode {
+        } except error {
             return Error.from_platform(error);
         }
     }

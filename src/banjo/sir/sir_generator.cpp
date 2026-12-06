@@ -675,13 +675,11 @@ sir::Stmt SIRGenerator::generate_try_stmt(ASTNode *node) {
             };
         } else if (child->type == AST_TRY_EXCEPT_BRANCH) {
             ASTNode *name_node = child->first_child;
-            ASTNode *type_node = name_node->next_sibling;
-            ASTNode *block_node = type_node->next_sibling;
+            ASTNode *block_node = name_node->next_sibling;
 
             sir_try_stmt.except_branch = sir::TryExceptBranch{
                 .ast_node = child,
                 .ident = generate_ident(name_node),
-                .type = generate_expr(type_node),
                 .block = create(generate_block(block_node)),
             };
         } else if (child->type == AST_TRY_ELSE_BRANCH) {

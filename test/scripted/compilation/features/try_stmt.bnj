@@ -41,7 +41,7 @@ func main() {
 
     try value in result {
         print(value);
-    } except error: bool {
+    } except error {
         print(error);
     }
 }
@@ -165,7 +165,7 @@ func load_and_print(id: u32) {
     try value in load_value(id) {
         print("success: ");
         print(value);
-    } except error: Error {
+    } except error {
         print("failure: ");
         print(error);
     }

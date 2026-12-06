@@ -53,7 +53,7 @@ use std.{file.File, io.Error};
 func main() {
     try file in File.open("somefile.txt", File.Mode.READ) {
         println(file.read_u8());
-    } except error: Error {
+    } except error {
         print("failed to open: ");
         println(error);
     }
@@ -110,10 +110,10 @@ func read_one_line(file_name: StringSlice) -> String except io.Error {
     try file in File.open(file_name, File.Mode.READ) {
         try line in file.read_line() {
             return line;
-        } except error: io.Error {
+        } except error {
             return error;
         }
-    } except error: io.Error {
+    } except error {
         return error;
     }
 }

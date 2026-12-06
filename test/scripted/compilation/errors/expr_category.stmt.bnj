@@ -58,27 +58,25 @@ func main() {
 }
 
 # test:subtest
-# test:error 67:18 "expected value, got type"
-# test:error 68:42 "expected type, got value"
+# test:error 66:18 "expected value, got type"
 
 func main() {
     var result: i32 except bool = 0;
 
     try value in i32 {}
-    try value in result {} except error: 0 {}
 }
 
 # test:subtest
-# test:error 75:11 "expected value, got type"
+# test:error 73:11 "expected value, got type"
 
 func main() {
     while i32 {}
 }
 
 # test:subtest
-# test:error 85:14 "expected value, got type"
-# test:error 86:18 "expected value, got type"
-# test:error 87:22 "expected value, got type"
+# test:error 83:14 "expected value, got type"
+# test:error 84:18 "expected value, got type"
+# test:error 85:22 "expected value, got type"
 
 func main() {
     # TODO: The error message should probably be something like "expected range, got type"
