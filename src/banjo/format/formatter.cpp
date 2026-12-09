@@ -155,7 +155,7 @@ void Formatter::format_node(ASTNode *node, WhitespaceKind whitespace) {
         case AST_ELSE_IF_BRANCH: format_else_if_branch(node, whitespace); break;
         case AST_ELSE_BRANCH: format_else_branch(node, whitespace); break;
         case AST_RETURN_EXPR: format_return_expr(node, whitespace); break;
-        case AST_TRY_EXPR: format_unary_expr(node, whitespace, true); break;
+        case AST_TRY_EXPR: format_try_expr(node, whitespace); break;
         case AST_TUPLE_EXPR: format_list(node, whitespace); break;
         case AST_I8: format_single_token_node(node, whitespace); break;
         case AST_I16: format_single_token_node(node, whitespace); break;
@@ -1059,6 +1059,23 @@ void Formatter::format_return_expr(ASTNode *node, WhitespaceKind whitespace) {
     } else {
         format_keyword_stmt(node, whitespace);
     }
+}
+
+void Formatter::format_try_expr(ASTNode *node, WhitespaceKind whitespace) {
+    ASTNode *value_node = node->first_child;
+    unsigned tkn_operator = node->tokens[0];
+
+    ensure_space_after(tkn_operator);
+
+    if (value_node->next_sibling) {
+        format_node(value_node, WhitespaceKind::SPACE);
+    } else {
+        format_node(value_node, whitespace);
+        return;
+    }
+
+    ASTNode *error_node = value_node->next_sibling;
+    format_node(error_node, whitespace);
 }
 
 void Formatter::format_static_array_type(ASTNode *node, WhitespaceKind whitespace) {

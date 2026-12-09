@@ -70,6 +70,7 @@ private:
     void format_else_if_branch(ASTNode *node, WhitespaceKind whitespace);
     void format_else_branch(ASTNode *node, WhitespaceKind whitespace);
     void format_return_expr(ASTNode *node, WhitespaceKind whitespace);
+    void format_try_expr(ASTNode *node, WhitespaceKind whitespace);
     void format_switch_stmt(ASTNode *node, WhitespaceKind whitespace);
     void format_switch_case_branch(ASTNode *node, WhitespaceKind whitespace);
     void format_try_stmt(ASTNode *node, WhitespaceKind whitespace);

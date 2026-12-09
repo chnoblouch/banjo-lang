@@ -471,7 +471,7 @@ TryStmt *Cloner::clone_try_stmt(const TryStmt &try_stmt) {
     if (try_stmt.except_branch) {
         except_branch = TryExceptBranch{
             .ast_node = try_stmt.except_branch->ast_node,
-            .ident = clone_ident(try_stmt.except_branch->ident),
+            .local = clone_local(try_stmt.except_branch->local),
             .block = mod.create(clone_block(*try_stmt.except_branch->block)),
         };
     }
@@ -913,11 +913,31 @@ ReturnExpr *Cloner::clone_return_expr(const ReturnExpr &return_expr) {
 }
 
 TryExpr *Cloner::clone_try_expr(const TryExpr &try_expr) {
+    std::optional<TryExceptBranch> except_branch;
+    std::optional<TryElseBranch> else_branch;
+
+    if (try_expr.except_branch) {
+        except_branch = TryExceptBranch{
+            .ast_node = try_expr.except_branch->ast_node,
+            .local = clone_local(try_expr.except_branch->local),
+            .block = mod.create(clone_block(*try_expr.except_branch->block)),
+        };
+    }
+
+    if (try_expr.else_branch) {
+        else_branch = TryElseBranch{
+            .ast_node = try_expr.else_branch->ast_node,
+            .block = mod.create(clone_block(*try_expr.else_branch->block)),
+        };
+    }
+
     return mod.create(
         TryExpr{
             .ast_node = try_expr.ast_node,
             .type = clone_expr(try_expr.type),
             .value = clone_expr(try_expr.value),
+            .except_branch = except_branch,
+            .else_branch = else_branch,
             .return_type = clone_expr(try_expr.return_type),
         }
     );

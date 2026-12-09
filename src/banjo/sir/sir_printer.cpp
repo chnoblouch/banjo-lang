@@ -477,7 +477,8 @@ void Printer::print_try_stmt(const TryStmt &try_stmt) {
 
     if (try_stmt.except_branch) {
         BEGIN_OBJECT("TryExceptBranch");
-        PRINT_FIELD("ident", try_stmt.except_branch->ident.value);
+        PRINT_FIELD_NAME("local");
+        print_local(try_stmt.except_branch->local);
         PRINT_BLOCK_FIELD("block", *try_stmt.except_branch->block);
         END_OBJECT();
     } else {
@@ -865,6 +866,27 @@ void Printer::print_try_expr(const TryExpr &try_expr) {
     BEGIN_OBJECT("TryExpr");
     PRINT_EXPR_FIELD("type", try_expr.type);
     PRINT_EXPR_FIELD("value", try_expr.value);
+    PRINT_FIELD_NAME("except_branch");
+
+    if (try_expr.except_branch) {
+        BEGIN_OBJECT("TryExceptBranch");
+        PRINT_FIELD_NAME("local");
+        print_local(try_expr.except_branch->local);
+        PRINT_BLOCK_FIELD("block", *try_expr.except_branch->block);
+        END_OBJECT();
+    } else {
+        stream << "none\n";
+    }
+    PRINT_FIELD_NAME("else_branch");
+
+    if (try_expr.else_branch) {
+        BEGIN_OBJECT("TryElseBranch");
+        PRINT_BLOCK_FIELD("block", *try_expr.else_branch->block);
+        END_OBJECT();
+    } else {
+        stream << "none\n";
+    }
+
     PRINT_EXPR_FIELD("return_type", try_expr.return_type);
     END_OBJECT();
 }

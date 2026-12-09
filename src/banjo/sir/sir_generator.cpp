@@ -7,6 +7,7 @@
 #include "banjo/utils/timing.hpp"
 #include "banjo/utils/unicode.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -679,7 +680,7 @@ sir::Stmt SIRGenerator::generate_try_stmt(ASTNode *node) {
 
             sir_try_stmt.except_branch = sir::TryExceptBranch{
                 .ast_node = child,
-                .ident = generate_ident(name_node),
+                .local = generate_local(name_node, nullptr, nullptr),
                 .block = create(generate_block(block_node)),
             };
         } else if (child->type == AST_TRY_ELSE_BRANCH) {
@@ -1320,12 +1321,40 @@ sir::Expr SIRGenerator::generate_return_expr(ASTNode *node) {
 
 sir::Expr SIRGenerator::generate_try_expr(ASTNode *node) {
     ASTNode *value_node = node->first_child;
+    ASTNode *error_node = value_node->next_sibling;
+
+    std::optional<sir::TryExceptBranch> except_branch;
+    std::optional<sir::TryElseBranch> else_branch;
+
+    if (error_node) {
+        if (error_node->type == AST_TRY_EXCEPT_BRANCH) {
+            ASTNode *name_node = error_node->first_child;
+            ASTNode *block_node = name_node->next_sibling;
+
+            except_branch = sir::TryExceptBranch{
+                .ast_node = error_node,
+                .local = generate_local(name_node, nullptr, nullptr),
+                .block = create(generate_block(block_node)),
+            };
+        } else if (error_node->type == AST_TRY_ELSE_BRANCH) {
+            ASTNode *block_node = error_node->first_child;
+
+            else_branch = sir::TryElseBranch{
+                .ast_node = error_node,
+                .block = create(generate_block(block_node)),
+            };
+        } else {
+            ASSERT_UNREACHABLE;
+        }
+    }
 
     return create(
         sir::TryExpr{
             .ast_node = node,
             .type = nullptr,
             .value = generate_expr(value_node),
+            .except_branch = except_branch,
+            .else_branch = else_branch,
             .return_type = nullptr,
         }
     );

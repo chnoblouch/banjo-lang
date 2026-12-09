@@ -1573,7 +1573,9 @@ Result ExprAnalyzer::analyze_try_expr(sir::TryExpr &try_expr) {
     RESULT_PROPAGATE(analyze(try_expr.value));
 
     sir::Expr value_type = try_expr.value.get_type();
+
     auto value_result_def = value_type.match_specialization(*analyzer.std_result_def);
+    sir::Expr error_type = value_result_def->generic_args[1];
 
     if (!value_result_def) {
         analyzer.report_generator.report_err_cannot_use_in_try_expr(try_expr.value);
@@ -1587,26 +1589,50 @@ Result ExprAnalyzer::analyze_try_expr(sir::TryExpr &try_expr) {
         return Result::ERROR;
     }
 
-    sir::Expr return_type = func_def->type.return_type;
-    auto return_result_def = return_type.match_specialization(*analyzer.std_result_def);
+    if (try_expr.except_branch) {
+        sir::Block &block = *try_expr.except_branch->block;
 
-    if (!return_result_def) {
-        analyzer.report_generator.report_err_try_expr_return_type_not_result(try_expr, *func_def);
-        return Result::ERROR;
-    }
+        sir::Local &local = try_expr.except_branch->local;
+        local.type = error_type;
+        analyzer.add_symbol_def(&local);
+        block.symbol_table->insert_local(local.name.value, &local);
 
-    sir::Expr unwrap_error = value_result_def->generic_args[1];
-    sir::Expr return_error = return_result_def->generic_args[1];
+        StmtContext stmt_context{
+            .is_used = true,
+            .expected_type = try_expr.type,
+        };
 
-    if (unwrap_error != return_error) {
-        analyzer.report_generator
-            .report_err_try_expr_return_error_mismatch(try_expr, unwrap_error, return_error, *func_def);
-        return Result::ERROR;
+        StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
+    } else if (try_expr.else_branch) {
+        sir::Block &block = *try_expr.else_branch->block;
+
+        StmtContext stmt_context{
+            .is_used = true,
+            .expected_type = try_expr.type,
+        };
+
+        StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
+    } else {
+        sir::Expr return_type = func_def->type.return_type;
+        auto return_result_def = return_type.match_specialization(*analyzer.std_result_def);
+
+        if (!return_result_def) {
+            analyzer.report_generator.report_err_try_expr_return_type_not_result(try_expr, *func_def);
+            return Result::ERROR;
+        }
+
+        sir::Expr return_error = return_result_def->generic_args[1];
+
+        if (error_type != return_error) {
+            analyzer.report_generator
+                .report_err_try_expr_return_error_mismatch(try_expr, error_type, return_error, *func_def);
+            return Result::ERROR;
+        }
+
+        try_expr.return_type = return_type;
     }
 
     try_expr.type = value_result_def->generic_args[0];
-    try_expr.return_type = return_type;
-
     return Result::SUCCESS;
 }
 

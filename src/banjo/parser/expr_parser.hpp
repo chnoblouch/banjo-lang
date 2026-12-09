@@ -35,6 +35,7 @@ public:
     ParseResult parse_mul_level();
     ParseResult parse_cast_level();
     ParseResult parse_result_level();
+    ParseResult parse_try_level();
     ParseResult parse_unary_level();
     ParseResult parse_post_operand();
     ParseResult parse_operand();

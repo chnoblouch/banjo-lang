@@ -769,59 +769,94 @@ StoredValue ExprSSAGenerator::generate_return_expr(const sir::ReturnExpr &return
 StoredValue ExprSSAGenerator::generate_try_expr(const sir::TryExpr &try_expr, const StorageHints &hints) {
     utils::Arena arena;
 
-    sir::Concrete<sir::StructDef> return_struct_def = try_expr.return_type.as_concrete<sir::StructDef>();
     sir::Concrete<sir::StructDef> struct_def = try_expr.value.get_type().as_concrete<sir::StructDef>();
-
-    sir::SymbolTable &return_struct_symbol_table = *return_struct_def.def->block.symbol_table;
     sir::SymbolTable &symbol_table = *struct_def.def->block.symbol_table;
+
+    ssa::Type ssa_type = TypeSSAGenerator{ctx}.generate(try_expr.type);
+    ssa::Type ssa_error_type = TypeSSAGenerator{ctx}.generate(struct_def.generic_args[1]);
+    std::optional<StoredValue> dst;
 
     sir::FuncDef &unwrap_func = symbol_table.look_up_local("unwrap").as<sir::FuncDef>();
     sir::FuncDef &unwrap_error_func = symbol_table.look_up_local("unwrap_error").as<sir::FuncDef>();
-    sir::FuncDef &error_init_func = return_struct_symbol_table.look_up_local("new_failure").as<sir::FuncDef>();
 
     sir::Concrete<sir::FuncDef> concrete_unwrap_func{&unwrap_func, struct_def.generic_args};
     sir::Concrete<sir::FuncDef> concrete_unwrap_error_func{&unwrap_error_func, struct_def.generic_args};
-    sir::Concrete<sir::FuncDef> concrete_error_init_func{&error_init_func, return_struct_def.generic_args};
 
-    ssa::BasicBlockIter ssa_return_branch = ctx.create_block();
+    ssa::BasicBlockIter ssa_error_branch = ctx.create_block();
     ssa::BasicBlockIter ssa_unwrap_branch = ctx.create_block();
+    ssa::BasicBlockIter ssa_end_branch = nullptr;
 
     StoredValue ssa_ptr = ExprSSAGenerator(ctx).generate_as_reference(try_expr.value);
     ssa::Operand ssa_flag = ctx.append_load(ssa::Primitive::U8, ssa_ptr.get_ptr());
     ssa::Operand ssa_false = ssa::Operand::from_int_immediate(0, ssa::Primitive::U8);
 
-    ctx.append_cjmp(ssa_flag, ssa::Comparison::NE, ssa_false, ssa_unwrap_branch, ssa_return_branch);
-    ctx.append_block(ssa_return_branch);
+    ctx.append_cjmp(ssa_flag, ssa::Comparison::NE, ssa_false, ssa_unwrap_branch, ssa_error_branch);
+    ctx.append_block(ssa_error_branch);
 
-    sir::Expr concrete_error_type =
-        sir::Specializer{arena, struct_def}.specialize_expr(unwrap_error_func.type.return_type);
-    ssa::Type ssa_error_type = TypeSSAGenerator(ctx).generate(concrete_error_type);
+    if (try_expr.except_branch) {
+        ssa_end_branch = ctx.create_block();
 
-    StoredValue ssa_error = CallSSABuilder{ctx, ssa_error_type, StorageHints::none()}
-                                .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_error_func)))
-                                .add_arg(ssa_ptr)
-                                .generate();
+        BlockSSAGenerator{ctx}.generate_block_allocas(*try_expr.except_branch->block);
 
-    sir::Expr concrete_result_type =
-        sir::Specializer{arena, return_struct_def}.specialize_expr(error_init_func.type.return_type);
-    ssa::Type ssa_result_type = TypeSSAGenerator(ctx).generate(concrete_result_type);
-    ssa::VirtualRegister ssa_return_slot = ctx.get_func_context().ssa_return_slot;
+        CallSSABuilder{ctx, ssa_error_type, StorageHints::none()}
+            .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_error_func)))
+            .add_arg(ssa_ptr)
+            .generate()
+            .copy_to(ctx.ssa_local_regs.at(&try_expr.except_branch->local), ctx);
 
-    CallSSABuilder{ctx, ssa_result_type, StorageHints::into(ssa_return_slot)}
-        .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_error_init_func)))
-        .add_arg(ssa_error)
-        .generate()
-        .copy_to(ssa_return_slot, ctx);
+        dst = StoredValue::alloc(ssa_type, hints, ctx);
+        BlockSSAGenerator{ctx}.generate_block_body(*try_expr.except_branch->block, &dst->value_or_ptr);
+        ctx.append_jmp(ssa_end_branch);
+    } else if (try_expr.else_branch) {
+        ssa_end_branch = ctx.create_block();
 
-    ctx.append_jmp(ctx.get_func_context().ssa_func_exit);
+        dst = StoredValue::alloc(ssa_type, hints, ctx);
+        BlockSSAGenerator{ctx}.generate_block(*try_expr.else_branch->block, &dst->value_or_ptr);
+        ctx.append_jmp(ssa_end_branch);
+    } else {
+        sir::Concrete<sir::StructDef> return_struct_def = try_expr.return_type.as_concrete<sir::StructDef>();
+        sir::SymbolTable &return_struct_symbol_table = *return_struct_def.def->block.symbol_table;
+
+        sir::FuncDef &error_init_func = return_struct_symbol_table.look_up_local("new_failure").as<sir::FuncDef>();
+        sir::Concrete<sir::FuncDef> concrete_error_init_func{&error_init_func, return_struct_def.generic_args};
+
+        StoredValue ssa_error = CallSSABuilder{ctx, ssa_error_type, StorageHints::none()}
+                                    .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_error_func)))
+                                    .add_arg(ssa_ptr)
+                                    .generate();
+
+        sir::Expr concrete_result_type =
+            sir::Specializer{arena, return_struct_def}.specialize_expr(error_init_func.type.return_type);
+        ssa::Type ssa_result_type = TypeSSAGenerator(ctx).generate(concrete_result_type);
+        ssa::VirtualRegister ssa_return_slot = ctx.get_func_context().ssa_return_slot;
+
+        CallSSABuilder{ctx, ssa_result_type, StorageHints::into(ssa_return_slot)}
+            .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_error_init_func)))
+            .add_arg(ssa_error)
+            .generate()
+            .copy_to(ssa_return_slot, ctx);
+
+        ctx.append_jmp(ctx.get_func_context().ssa_func_exit);
+    }
+
     ctx.append_block(ssa_unwrap_branch);
 
-    ssa::Type ssa_type = TypeSSAGenerator(ctx).generate(try_expr.type);
+    if (ssa_end_branch) {
+        CallSSABuilder{ctx, ssa_type, hints}
+            .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_func)))
+            .add_arg(ssa_ptr)
+            .generate()
+            .copy_to(dst->value_or_ptr, ctx);
 
-    return CallSSABuilder{ctx, ssa_type, hints}
-        .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_func)))
-        .add_arg(ssa_ptr)
-        .generate();
+        ctx.append_jmp(ssa_end_branch);
+        ctx.append_block(ssa_end_branch);
+        return *dst;
+    } else {
+        return CallSSABuilder{ctx, ssa_type, hints}
+            .set_callee(ssa::Operand::from_func(ctx.ssa_funcs.find(concrete_unwrap_func)))
+            .add_arg(ssa_ptr)
+            .generate();
+    }
 }
 
 StoredValue ExprSSAGenerator::generate_tuple_expr(const sir::TupleExpr &tuple_expr, const StorageHints &hints) {

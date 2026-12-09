@@ -297,10 +297,7 @@ void StmtAnalyzer::analyze_try_stmt(sir::TryStmt &try_stmt, sir::Stmt &out_stmt)
                 .stmts{
                     analyzer.create<sir::VarStmt>({
                         .ast_node = nullptr,
-                        .local{
-                            .name = try_stmt.except_branch->ident,
-                            .type = nullptr,
-                        },
+                        .local = try_stmt.except_branch->local,
                         .value = sir::create_call(
                             analyzer.get_mod(),
                             sir::Concrete<sir::FuncDef>{

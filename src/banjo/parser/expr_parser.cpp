@@ -119,7 +119,7 @@ ParseResult ExprParser::parse_cast_level() {
 }
 
 ParseResult ExprParser::parse_result_level() {
-    ParseResult result = parse_unary_level();
+    ParseResult result = parse_try_level();
     if (!result.is_valid) {
         return result;
     }
@@ -141,6 +141,49 @@ ParseResult ExprParser::parse_result_level() {
     }
 }
 
+ParseResult ExprParser::parse_try_level() {
+    if (stream.get()->is(TKN_TRY)) {
+        NodeBuilder node = parser.build_node();
+        node.consume(); // Consume 'try'
+
+        ParseResult result = parse_try_level();
+        node.append_child(result.node);
+
+        if (!result.is_valid) {
+            return node.build_error(AST_TRY_EXPR);
+        }
+
+        if (stream.get()->is(TKN_EXCEPT)) {
+            NodeBuilder error_node = parser.build_node();
+            error_node.consume(); // Consume 'except'
+
+            if (stream.get()->is(TKN_IDENTIFIER)) {
+                error_node.append_child(parser.consume_into_node(AST_IDENTIFIER));
+            } else {
+                parser.report_generator.report_err_expected_ident(parser.file, *stream.get());
+                return node.build_error();
+            }
+
+            result = parser.parse_stmt_block();
+            error_node.append_child(result.node);
+
+            node.append_child(error_node.build(AST_TRY_EXCEPT_BRANCH));
+        } else if (stream.get()->is(TKN_ELSE)) {
+            NodeBuilder else_node = parser.build_node();
+            else_node.consume(); // Consume 'else'
+
+            result = parser.parse_stmt_block();
+            else_node.append_child(result.node);
+
+            node.append_child(else_node.build(AST_TRY_ELSE_BRANCH));
+        }
+
+        return node.build(AST_TRY_EXPR);
+    } else {
+        return parse_unary_level();
+    }
+}
+
 ParseResult ExprParser::parse_unary_level() {
     Token *token = stream.get();
 
@@ -155,7 +198,6 @@ ParseResult ExprParser::parse_unary_level() {
         case TKN_DOT: type = AST_IMPLICIT_DOT_EXPR; break;
         case TKN_REF: type = AST_REF_EXPR; break;
         case TKN_SHARE: type = AST_SHARE_EXPR; break;
-        case TKN_TRY: type = AST_TRY_EXPR; break;
         default: return parse_post_operand();
     }
 

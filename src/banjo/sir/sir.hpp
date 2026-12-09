@@ -865,10 +865,23 @@ struct ReturnExpr {
     Expr value;
 };
 
+struct TryExceptBranch {
+    ASTNode *ast_node;
+    Local local;
+    Block *block;
+};
+
+struct TryElseBranch {
+    ASTNode *ast_node;
+    Block *block;
+};
+
 struct TryExpr {
     ASTNode *ast_node;
     Expr type;
     Expr value;
+    std::optional<TryExceptBranch> except_branch;
+    std::optional<TryElseBranch> else_branch;
     Expr return_type;
 };
 
@@ -1139,17 +1152,6 @@ struct TrySuccessBranch {
     ASTNode *ast_node;
     Ident ident;
     Expr expr;
-    Block *block;
-};
-
-struct TryExceptBranch {
-    ASTNode *ast_node;
-    Ident ident;
-    Block *block;
-};
-
-struct TryElseBranch {
-    ASTNode *ast_node;
     Block *block;
 };
 

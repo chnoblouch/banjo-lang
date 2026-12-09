@@ -71,3 +71,19 @@ func f() -> i32 except bool {
 func main() {
     print(f());
 }
+
+# test:subtest
+# test:output "42"
+
+func main() {
+    var value = try create_value() else { -1 };
+    print(value);
+}
+
+# test:subtest
+# test:output "-1"
+
+func main() {
+    var value = try create_error() else { -1 };
+    print(value);
+}

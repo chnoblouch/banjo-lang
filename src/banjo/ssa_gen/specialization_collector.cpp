@@ -352,19 +352,21 @@ void SpecializationCollector::visit_try_expr(const sir::TryExpr &try_expr) {
     visit_expr(try_expr.type);
     visit_expr(try_expr.value);
 
-    sir::Concrete<sir::StructDef> return_struct_def = try_expr.return_type.as_concrete<sir::StructDef>();
     sir::Concrete<sir::StructDef> struct_def = try_expr.value.get_type().as_concrete<sir::StructDef>();
-
-    sir::SymbolTable &return_struct_symbol_table = *return_struct_def.def->block.symbol_table;
     sir::SymbolTable &symbol_table = *struct_def.def->block.symbol_table;
 
     sir::Symbol unwrap_func = symbol_table.look_up_local("unwrap");
     sir::Symbol unwrap_error_func = symbol_table.look_up_local("unwrap_error");
-    sir::Symbol error_init_func = return_struct_symbol_table.look_up_local("new_failure");
 
     visit_concrete(unwrap_func, struct_def.generic_args);
     visit_concrete(unwrap_error_func, struct_def.generic_args);
-    visit_concrete(error_init_func, return_struct_def.generic_args);
+
+    if (try_expr.return_type) {
+        sir::Concrete<sir::StructDef> return_struct_def = try_expr.return_type.as_concrete<sir::StructDef>();
+        sir::SymbolTable &return_struct_symbol_table = *return_struct_def.def->block.symbol_table;
+        sir::Symbol error_init_func = return_struct_symbol_table.look_up_local("new_failure");
+        visit_concrete(error_init_func, return_struct_def.generic_args);
+    }
 }
 
 void SpecializationCollector::visit_tuple_expr(const sir::TupleExpr &tuple_expr) {
