@@ -627,16 +627,45 @@ meta if IS_WINDOWS {
             wsa_initialized = true;
         }
 
-        panic("network sockets are currently unsupported on windows");
-        return winapi.INVALID_SOCKET;
+        var result = winapi.socket(winapi.AF_INET, winapi.SOCK_STREAM, winapi.IPPROTO_TCP);
+
+        if result != -1 {
+            return result;
+        } else {
+            return error_last();
+        }
     }
 
     pub func socket_local_address(socket: Socket) -> (String, u16) except ErrorCode {
-        return ErrorCode { value: 0 };
+        var max_length = meta(winapi.SockaddrIn6).size;
+        var addr_ = memory.alloc(max_length) as *winapi.Sockaddr;
+        var length = max_length as i32;
+
+        var result = winapi.getsockname(socket, addr_, &length);
+
+        if result == -1 {
+            return error_last();
+        }
+
+        var serialized = serialize_socket_addr(addr_);
+        memory.free(addr_);
+        return serialized;
     }
 
     pub func socket_remote_address(socket: Socket) -> (String, u16) except ErrorCode {
-        return ErrorCode { value: 0 };
+        var max_length = meta(winapi.SockaddrIn6).size;
+        var addr_ = memory.alloc(max_length) as *winapi.Sockaddr;
+        var length = max_length as i32;
+
+        var result = winapi.getpeername(socket, addr_, &length);
+
+        if result == -1 {
+            return error_last();
+        }
+
+        var serialized = serialize_socket_addr(addr_);
+        memory.free(addr_);
+        return serialized;
     }
 
     pub func socket_set_blocking(socket: Socket, blocking: bool) {
@@ -652,39 +681,38 @@ meta if IS_WINDOWS {
     }
 
     pub func socket_bind(socket: Socket, host: StringSlice, port: u16) -> void except ErrorCode {
-        return ErrorCode { value: 0 };
+        var addr_info = resolve_socket_addr(host, port);
+
+        if addr_info == null {
+            return ErrorCode { value: 0 };  # TODO
+        }
+
+        var result = winapi.bind(socket, addr_info.addr_, addr_info.addrlen as i32);
+        winapi.freeaddrinfo(addr_info);
+
+        if result == -1 {
+            return error_last();
+        }
     }
 
     pub func socket_connect(socket: Socket, host: StringSlice, port: u16) -> void except ErrorCode {
-        var result: i32;
+        var addr_info = resolve_socket_addr(host, port);
 
-        var addr_hints = winapi.Addrinfo {
-            flags: 0,
-            family: 0,
-            socktype: 0,
-            protocol: 0,
-            addrlen: 0,
-            canonname: null,
-            addr_: null,
-            next: null,
-        };
-
-        var host_cstring = host.to_cstring();
-        var port_cstring = to_string(port).to_cstring();
-
-        var addr_info: *winapi.Addrinfo;
-        result = winapi.getaddrinfo(host_cstring.data(), port_cstring.data(), &addr_hints, &addr_info);
-        if result != 0 {
-            return ErrorCode { value: 0 };
+        if addr_info == null {
+            return ErrorCode { value: 0 };  # TODO
         }
 
-        result = winapi.connect(socket, addr_info.addr_, addr_info.addrlen as i32);
+        var result = winapi.connect(socket, addr_info.addr_, addr_info.addrlen as i32);
         winapi.freeaddrinfo(addr_info);
-        return ErrorCode { value: 0 };
+
+        if result == -1 {
+            return error_last();
+        }
     }
 
     pub func socket_recv(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
         var result = winapi.recv(socket, data.data, data.length as i32, 0);
+
         if result >= 0 {
             return result as usize;
         } else {
@@ -694,6 +722,7 @@ meta if IS_WINDOWS {
 
     pub func socket_send(socket: Socket, data: Slice[u8]) -> usize except ErrorCode {
         var result = winapi.send(socket, data.data, data.length as i32, 0);
+
         if result >= 0 {
             return result as usize;
         } else {
@@ -702,11 +731,21 @@ meta if IS_WINDOWS {
     }
 
     pub func socket_listen(socket: Socket) -> void except ErrorCode {
-        return ErrorCode { value: 0 };
+        var result = winapi.listen(socket, winapi.SOMAXCONN);
+
+        if result == -1 {
+            return error_last();
+        }
     }
 
     pub func socket_accept(socket: Socket) -> Socket except ErrorCode {
-        return ErrorCode { value: 0 };
+        var result = winapi.accept(socket, null, null);
+
+        if result >= 0 {
+            return result;
+        } else {
+            return error_last();
+        }
     }
 
     pub func socket_close(socket: Socket) {
@@ -774,5 +813,56 @@ meta if IS_WINDOWS {
     func is_console(handle: winapi.Handle) -> bool {
         var console_mode: winapi.Dword = undefined;
         return winapi.get_console_mode(handle, &console_mode) != 0;
+    }
+
+    func resolve_socket_addr(host: StringSlice, port: u16) -> *winapi.Addrinfo {
+        var addr_hints = winapi.Addrinfo {
+            flags: 0,
+            family: 0,
+            socktype: 0,
+            protocol: 0,
+            addrlen: 0,
+            canonname: null,
+            addr_: null,
+            next: null,
+        };
+
+        var host_cstring = host.to_cstring();
+        var port_cstring = to_string(port).to_cstring();
+
+        var addr_info: *winapi.Addrinfo;
+        var result = winapi.getaddrinfo(host_cstring.data(), port_cstring.data(), &addr_hints, &addr_info);
+
+        if result == 0 {
+            return addr_info;
+        } else {
+            return null;
+        }
+    }
+
+    func serialize_socket_addr(addr_: *winapi.Sockaddr) -> (String, u16) except ErrorCode {
+        var ntop_buffer: [u8; 32] = undefined;
+        var ntop_result: *u8 = 0;
+        var port: u16 = 0;
+
+        if addr_.family as i32 == winapi.AF_INET {
+            var addr_ipv4 = addr_ as *winapi.SockaddrIn;
+            ntop_result = winapi.inet_ntop(winapi.AF_INET, &addr_ipv4.addr_, &ntop_buffer[0], 32);
+            port = winapi.ntohs(addr_ipv4.port);
+        } else if addr_.family as i32 == winapi.AF_INET6 {
+            var addr_ipv6 = addr_ as *winapi.SockaddrIn6;
+            ntop_result = winapi.inet_ntop(winapi.AF_INET6, &addr_ipv6.addr_, &ntop_buffer[0], 32);
+            port = winapi.ntohs(addr_ipv6.port)
+        } else {
+            # TODO
+            return ErrorCode { value: 0 };
+        }
+
+        if ntop_result == null {
+            return error_last();
+        }
+
+        var host = String.from_cstring(&ntop_buffer[0]);
+        return (host, port);
     }
 }

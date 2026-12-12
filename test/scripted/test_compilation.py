@@ -329,7 +329,7 @@ def run_executable(test):
         if not os.path.exists("output.o"):
             return ProcessResult("", "", 1)
 
-        subprocess.run(["x86_64-w64-mingw32-gcc", "-otest.exe", "output.o"])
+        subprocess.run(["x86_64-w64-mingw32-gcc", "-otest.exe", "output.o", "-lws2_32"])
 
         try:
             os.remove("output.o")
