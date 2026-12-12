@@ -133,7 +133,7 @@ Result ExprFinalizer::infer_dot_expr_lhs(sir::DotExpr &dot_expr, sir::Expr type,
     return Result::SUCCESS;
 }
 
-Result ExprFinalizer::coerce_never(sir::Expr &inout_expr, sir::Expr &type) {
+Result ExprFinalizer::coerce_never(sir::Expr &inout_expr, sir::Expr type) {
     inout_expr = analyzer.create<sir::CoercionExpr>({
         .ast_node = inout_expr.get_ast_node(),
         .type = type,
@@ -538,34 +538,42 @@ Result ExprFinalizer::finalize(sir::Expr &expr) {
     else return Result::SUCCESS;
 }
 
-Result ExprFinalizer::finalize_group(std::span<sir::Expr> exprs, sir::Expr expected_type /* = nullptr */) {
+Result ExprFinalizer::finalize_group(std::span<sir::Expr *> exprs, sir::Expr expected_type /* = nullptr */) {
     Result result = Result::SUCCESS;
-    sir::Expr analyzed_expr = nullptr;
+    sir::Expr *analyzed_expr = nullptr;
 
     if (!expected_type) {
-        for (sir::Expr expr : exprs) {
-            if (is_type_fluid(expr)) {
-                continue;
+        for (sir::Expr *expr : exprs) {
+            if (!is_type_fluid(*expr)) {
+                RESULT_MERGE(result, finalize(*expr));
+
+                analyzed_expr = expr;
+                expected_type = expr->get_type();
+                break;
             }
-
-            RESULT_MERGE(result, finalize(expr));
-
-            analyzed_expr = expr;
-            expected_type = expr.get_type();
-            break;
         }
     }
 
-    for (sir::Expr expr : exprs) {
+    if (!expected_type) {
+        for (sir::Expr *expr : exprs) {
+            if (expr->get_type().is<sir::PseudoType>()) {
+                RESULT_MERGE(result, finalize(*expr));
+
+                analyzed_expr = expr;
+                expected_type = expr->get_type();
+                break;
+            }
+        }
+    }
+
+    ASSERT(expected_type);
+
+    for (sir::Expr *expr : exprs) {
         if (expr == analyzed_expr) {
             continue;
         }
 
-        if (expected_type) {
-            RESULT_MERGE(result, finalize_by_coercion(expr, expected_type));
-        } else {
-            RESULT_MERGE(result, finalize(expr));
-        }
+        RESULT_MERGE(result, finalize_by_coercion(*expr, expected_type));
     }
 
     return result;
@@ -973,7 +981,14 @@ void ExprFinalizer::create_std_map(sir::MapLiteral &map_literal, sir::Expr &out_
 }
 
 Result ExprFinalizer::finalize_array_literal_elements(sir::ArrayLiteral &array_literal, sir::Expr element_type) {
-    return finalize_group(array_literal.values, element_type);
+    std::vector<sir::Expr *> values;
+    values.assign(array_literal.values.size(), nullptr);
+
+    for (unsigned i = 0; i < array_literal.values.size(); i++) {
+        values[i] = &array_literal.values[i];
+    }
+
+    return finalize_group(values, element_type);
 }
 
 Result ExprFinalizer::finalize_struct_literal_fields(sir::StructLiteral &struct_literal) {
@@ -1044,15 +1059,15 @@ Result ExprFinalizer::finalize_map_literal_elements(
     sir::Expr key_type,
     sir::Expr value_type
 ) {
-    std::vector<sir::Expr> keys;
-    std::vector<sir::Expr> values;
+    std::vector<sir::Expr *> keys;
+    std::vector<sir::Expr *> values;
 
     keys.resize(map_literal.entries.size(), nullptr);
     values.resize(map_literal.entries.size(), nullptr);
 
     for (unsigned i = 0; i < map_literal.entries.size(); i++) {
-        keys[i] = map_literal.entries[i].key;
-        values[i] = map_literal.entries[i].value;
+        keys[i] = &map_literal.entries[i].key;
+        values[i] = &map_literal.entries[i].value;
     }
 
     Result result = Result::SUCCESS;
@@ -1108,7 +1123,8 @@ bool ExprFinalizer::is_type_fluid(sir::Expr value) {
         return !dot_expr->lhs;
     }
 
-    return analyzer.get_resolved_type(value).is<sir::PseudoType>();
+    sir::Expr type = analyzer.get_resolved_type(value);
+    return type.is<sir::PseudoType>() || type.is<sir::NeverType>();
 }
 
 } // namespace banjo::sema

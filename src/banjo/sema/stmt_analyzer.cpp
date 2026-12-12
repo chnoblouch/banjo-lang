@@ -455,12 +455,12 @@ void StmtAnalyzer::analyze_meta_for_stmt(sir::MetaForStmt &meta_for_stmt) {
 void StmtAnalyzer::analyze_expr_stmt(sir::Expr &expr, const StmtContext &context) {
     Result result = Result::SUCCESS;
 
-    unsigned flags = context.is_used ? 0 : ExprAnalyzer::UNUSED;
-
-    if (context.expected_type) {
-        result = ExprAnalyzer{analyzer, flags}.analyze_value(expr, context.expected_type);
+    if (context.is_used) {
+        // The if expression analyzer will finalize the last expression
+        // statement in each block.
+        result = ExprAnalyzer{analyzer}.analyze_value_uncoerced(expr);
     } else {
-        result = ExprAnalyzer{analyzer, flags}.analyze_value(expr);
+        result = ExprAnalyzer{analyzer, ExprAnalyzer::UNUSED}.analyze_value(expr);
     }
 
     if (result != Result::SUCCESS) {

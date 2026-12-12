@@ -51,3 +51,22 @@ func main() {
     f(true);
     f(false);
 }
+
+# test:subtest
+# test:output "f42"
+
+func f(flag: bool) {
+    var value = if flag {
+        print('f');
+        return;
+    } else {
+        42;
+    };
+
+    print(value);
+}
+
+func main() {
+    f(true);
+    f(false);
+}

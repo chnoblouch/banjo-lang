@@ -18,11 +18,11 @@ public:
 
     Result finalize_by_coercion(sir::Expr &expr, sir::Expr expected_type);
     Result finalize(sir::Expr &expr);
-    Result finalize_group(std::span<sir::Expr> exprs, sir::Expr expected_type = nullptr);
+    Result finalize_group(std::span<sir::Expr *> exprs, sir::Expr expected_type = nullptr);
 
     Result infer_dot_expr_lhs(sir::DotExpr &dot_expr, sir::Expr type, sir::Expr &out_expr);
 
-    Result coerce_never(sir::Expr &inout_expr, sir::Expr &type);
+    Result coerce_never(sir::Expr &inout_expr, sir::Expr type);
     Result coerce_to_reference(sir::Expr &inout_expr, sir::ReferenceType &reference_type);
     Result coerce_to_union(sir::Expr &inout_expr, sir::Expr union_type);
     Result coerce_to_proto_ptr(

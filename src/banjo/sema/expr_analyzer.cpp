@@ -294,21 +294,14 @@ Result ExprAnalyzer::analyze_array_literal(sir::ArrayLiteral &array_literal, sir
     RESULT_PROPAGATE(result);
 
     if (array_literal.values.size() == 1 && array_literal.values[0].is_type()) {
-        out_expr = analyzer.create(
-            sir::ArrayType{
-                .ast_node = array_literal.ast_node,
-                .base_type = array_literal.values[0],
-            }
-        );
+        out_expr = analyzer.create<sir::ArrayType>({
+            .ast_node = array_literal.ast_node,
+            .base_type = array_literal.values[0],
+        });
 
         return analyze_array_type(out_expr.as<sir::ArrayType>(), out_expr);
     } else {
-        array_literal.type = analyzer.create(
-            sir::PseudoType{
-                .ast_node = nullptr,
-                .kind = sir::PseudoTypeKind::ARRAY_LITERAL,
-            }
-        );
+        array_literal.type = analyzer.builder.create_pseudo_type(sir::PseudoTypeKind::ARRAY_LITERAL);
     }
 
     return Result::SUCCESS;
@@ -1432,14 +1425,13 @@ Result ExprAnalyzer::analyze_range_expr(sir::RangeExpr &range_expr) {
     RESULT_MERGE(result, analyze_uncoerced(range_expr.rhs));
     RESULT_PROPAGATE(result);
 
-    std::array<sir::Expr, 2> values{range_expr.lhs, range_expr.rhs};
+    std::array<sir::Expr *, 2> values{&range_expr.lhs, &range_expr.rhs};
     return ExprFinalizer{analyzer}.finalize_group(values);
 }
 
 Result ExprAnalyzer::analyze_if_expr(sir::IfExpr &if_expr) {
     // TODO: Coercion.
 
-    sir::Expr expected_type = nullptr;
     bool is_used = !(flags & UNUSED);
 
     for (sir::IfCondBranch &cond_branch : if_expr.cond_branches) {
@@ -1455,35 +1447,19 @@ Result ExprAnalyzer::analyze_if_expr(sir::IfExpr &if_expr) {
         }
 
         sir::Block &block = *cond_branch.block;
-
-        StmtContext stmt_context{
-            .is_used = is_used,
-            .expected_type = expected_type,
-            .type_narrowing = cond_analyzer.type_narrowing,
-        };
-
+        StmtContext stmt_context{.is_used = is_used, .type_narrowing = cond_analyzer.type_narrowing};
         StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
-
-        if (is_used && !expected_type && !block.stmts.empty()) {
-            if (auto expr_stmt = block.stmts.back().match<sir::Expr>()) {
-                expected_type = expr_stmt->get_type();
-            }
-        }
     }
 
     if (if_expr.else_branch) {
         sir::Block &block = *if_expr.else_branch->block;
-
-        StmtContext stmt_context{
-            .is_used = is_used,
-            .expected_type = expected_type,
-        };
-
+        StmtContext stmt_context{.is_used = is_used};
         StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
     }
 
     if (is_used) {
         Result result = Result::SUCCESS;
+        std::vector<sir::Expr *> values;
 
         for (sir::IfCondBranch &cond_branch : if_expr.cond_branches) {
             sir::Block &block = *cond_branch.block;
@@ -1491,9 +1467,13 @@ Result ExprAnalyzer::analyze_if_expr(sir::IfExpr &if_expr) {
             if (block.stmts.empty()) {
                 analyzer.report_generator.report_err_if_expr_branch_no_value(block);
                 result = Result::ERROR;
-            } else if (!block.stmts.back().is<sir::Expr>()) {
-                analyzer.report_generator.report_err_if_expr_branch_no_value(block.stmts.back());
-                result = Result::ERROR;
+            } else {
+                if (auto expr_stmt = block.stmts.back().match<sir::Expr>()) {
+                    values.push_back(expr_stmt);
+                } else {
+                    analyzer.report_generator.report_err_if_expr_branch_no_value(block.stmts.back());
+                    result = Result::ERROR;
+                }
             }
         }
 
@@ -1503,18 +1483,23 @@ Result ExprAnalyzer::analyze_if_expr(sir::IfExpr &if_expr) {
             if (block.stmts.empty()) {
                 analyzer.report_generator.report_err_if_expr_branch_no_value(block);
                 result = Result::ERROR;
-            } else if (!block.stmts.back().is<sir::Expr>()) {
-                analyzer.report_generator.report_err_if_expr_branch_no_value(block.stmts.back());
-                result = Result::ERROR;
+            } else {
+                if (auto expr_stmt = block.stmts.back().match<sir::Expr>()) {
+                    values.push_back(expr_stmt);
+                } else {
+                    analyzer.report_generator.report_err_if_expr_branch_no_value(block.stmts.back());
+                    result = Result::ERROR;
+                }
             }
         } else {
             analyzer.report_generator.report_err_if_expr_missing_else(if_expr);
             result = Result::ERROR;
         }
 
+        RESULT_MERGE(result, ExprFinalizer{analyzer}.finalize_group(values));
         RESULT_PROPAGATE(result);
 
-        if_expr.type = if_expr.cond_branches[0].block->stmts.back().as<sir::Expr>().get_type();
+        if_expr.type = values[0]->get_type();
     }
 
     return Result::SUCCESS;
@@ -1573,15 +1558,14 @@ Result ExprAnalyzer::analyze_try_expr(sir::TryExpr &try_expr) {
     RESULT_PROPAGATE(analyze(try_expr.value));
 
     sir::Expr value_type = try_expr.value.get_type();
-
     auto value_result_def = value_type.match_specialization(*analyzer.std_result_def);
-    sir::Expr error_type = value_result_def->generic_args[1];
 
     if (!value_result_def) {
         analyzer.report_generator.report_err_cannot_use_in_try_expr(try_expr.value);
         return Result::ERROR;
     }
 
+    sir::Expr error_type = value_result_def->generic_args[1];
     sir::FuncDef *func_def = analyzer.get_decl().match<sir::FuncDef>();
 
     if (!func_def) {
@@ -1597,20 +1581,12 @@ Result ExprAnalyzer::analyze_try_expr(sir::TryExpr &try_expr) {
         analyzer.add_symbol_def(&local);
         block.symbol_table->insert_local(local.name.value, &local);
 
-        StmtContext stmt_context{
-            .is_used = true,
-            .expected_type = try_expr.type,
-        };
-
+        StmtContext stmt_context{.is_used = true};
         StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
     } else if (try_expr.else_branch) {
         sir::Block &block = *try_expr.else_branch->block;
 
-        StmtContext stmt_context{
-            .is_used = true,
-            .expected_type = try_expr.type,
-        };
-
+        StmtContext stmt_context{.is_used = true};
         StmtAnalyzer{analyzer}.analyze_block(block, stmt_context);
     } else {
         sir::Expr return_type = func_def->type.return_type;
@@ -1633,6 +1609,31 @@ Result ExprAnalyzer::analyze_try_expr(sir::TryExpr &try_expr) {
     }
 
     try_expr.type = value_result_def->generic_args[0];
+
+    if (try_expr.except_branch || try_expr.else_branch) {
+        sir::Block *block;
+
+        if (try_expr.except_branch) {
+            block = try_expr.except_branch->block;
+        } else if (try_expr.else_branch) {
+            block = try_expr.else_branch->block;
+        } else {
+            ASSERT_UNREACHABLE;
+        }
+
+        if (block->stmts.empty()) {
+            analyzer.report_generator.report_err_if_expr_branch_no_value(*block);
+            return Result::ERROR;
+        } else {
+            if (auto expr_stmt = block->stmts.back().match<sir::Expr>()) {
+                ExprFinalizer{analyzer}.finalize_by_coercion(*expr_stmt, try_expr.type);
+            } else {
+                analyzer.report_generator.report_err_if_expr_branch_no_value(block->stmts.back());
+                return Result::ERROR;
+            }
+        }
+    }
+
     return Result::SUCCESS;
 }
 
@@ -1888,52 +1889,42 @@ Result ExprAnalyzer::analyze_meta_field_expr(sir::MetaFieldExpr &meta_field_expr
     if (meta_field_expr.field.value == "size") {
         meta_field_expr.type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::USIZE);
     } else if (meta_field_expr.field.value == "name") {
-        meta_field_expr.type = analyzer.create(
-            sir::PointerType{
-                .ast_node = nullptr,
-                .base_type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::U8),
-            }
-        );
+        meta_field_expr.type = analyzer.create<sir::PointerType>({
+            .ast_node = nullptr,
+            .base_type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::U8),
+        });
     } else if (utils::is_one_of(
                    meta_field_expr.field.value,
                    {"is_pointer", "is_static_array", "is_tuple", "is_struct", "is_enum"}
                )) {
         meta_field_expr.type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::BOOL);
     } else if (meta_field_expr.field.value == "variants") {
-        sir::Expr string_type = analyzer.create(
-            sir::PointerType{
-                .ast_node = nullptr,
-                .base_type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::U8),
-            }
-        );
+        sir::Expr string_type = analyzer.create<sir::PointerType>({
+            .ast_node = nullptr,
+            .base_type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::U8),
+        });
 
-        sir::Expr tuple_type = analyzer.create(
-            sir::TupleExpr{
-                .ast_node = nullptr,
-                .type = nullptr,
-                .exprs = analyzer.create_array({string_type, base}),
-            }
-        );
+        sir::Expr tuple_type = analyzer.create<sir::TupleExpr>({
+            .ast_node = nullptr,
+            .type = nullptr,
+            .exprs = analyzer.create_array({string_type, base}),
+        });
 
-        sir::Expr array_length = analyzer.create(
-            sir::MetaFieldExpr{
+        sir::Expr array_length = analyzer.create<sir::MetaFieldExpr>({
+            .ast_node = nullptr,
+            .type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::USIZE),
+            .base = meta_field_expr.base,
+            .field{
                 .ast_node = nullptr,
-                .type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::USIZE),
-                .base = meta_field_expr.base,
-                .field{
-                    .ast_node = nullptr,
-                    .value = "num_variants",
-                },
-            }
-        );
+                .value = "num_variants",
+            },
+        });
 
-        meta_field_expr.type = analyzer.create(
-            sir::StaticArrayType{
-                .ast_node = nullptr,
-                .base_type = tuple_type,
-                .length = array_length,
-            }
-        );
+        meta_field_expr.type = analyzer.create<sir::StaticArrayType>({
+            .ast_node = nullptr,
+            .base_type = tuple_type,
+            .length = array_length,
+        });
     } else if (meta_field_expr.field.value == "num_variants") {
         meta_field_expr.type = sir::create_primitive_type(analyzer.get_mod(), sir::Primitive::USIZE);
     } else if (meta_field_expr.field.value == "fields") {

@@ -87,3 +87,27 @@ func main() {
     var value = try create_error() else { -1 };
     print(value);
 }
+
+# test:subtest
+# test:output "42"
+
+func main() {
+    var value = try create_value() else {
+        print('!');
+        return;
+    };
+
+    print(value);
+}
+
+# test:subtest
+# test:output "!"
+
+func main() {
+    var value = try create_error() else {
+        print('!');
+        return;
+    };
+
+    print(value);
+}

@@ -361,7 +361,11 @@ void SpecializationCollector::visit_try_expr(const sir::TryExpr &try_expr) {
     visit_concrete(unwrap_func, struct_def.generic_args);
     visit_concrete(unwrap_error_func, struct_def.generic_args);
 
-    if (try_expr.return_type) {
+    if (try_expr.except_branch) {
+        visit_block(*try_expr.except_branch->block);
+    } else if (try_expr.else_branch) {
+        visit_block(*try_expr.else_branch->block);
+    } else {
         sir::Concrete<sir::StructDef> return_struct_def = try_expr.return_type.as_concrete<sir::StructDef>();
         sir::SymbolTable &return_struct_symbol_table = *return_struct_def.def->block.symbol_table;
         sir::Symbol error_init_func = return_struct_symbol_table.look_up_local("new_failure");

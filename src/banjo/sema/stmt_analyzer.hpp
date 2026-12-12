@@ -10,7 +10,6 @@ namespace banjo::sema {
 
 struct StmtContext {
     bool is_used = false;
-    sir::Expr expected_type = nullptr;
     std::optional<sir::TypeNarrowing> type_narrowing{};
 };
 
