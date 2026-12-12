@@ -8,7 +8,7 @@ proto Read {
         var num_bytes: usize = 0;
 
         while num_bytes < data.length {
-            var sub_slice = data.subslice(num_bytes, data.length - num_bytes);
+            var sub_slice = data.subslice(num_bytes, data.length);
             var new_bytes = try self.read(sub_slice);
         
             if new_bytes == 0 {
@@ -99,59 +99,68 @@ proto Read {
 proto Write {
     pub func write(mut self, data: Slice[u8]) -> usize except Error;
 
-    pub func write_u8(mut self, value: u8) -> usize except Error {
-        return self.write(Slice[u8].new(&value, 1));
+    pub func write_full(mut self, data: Slice[u8]) -> void except Error {
+        var num_bytes: usize = 0;
+
+        while num_bytes < data.length {
+            var sub_slice = data.subslice(num_bytes, data.length);
+            num_bytes += try self.write(sub_slice);
+        }
     }
 
-    pub func write_u16_be(mut self, value: u16) -> usize except Error {
+    pub func write_u8(mut self, value: u8) -> void except Error {
+        return self.write_full(Slice[u8].new(&value, 1));
+    }
+
+    pub func write_u16_be(mut self, value: u16) -> void except Error {
         var data = numeric.u16_to_bytes_be(value);
-        return self.write(Slice[u8].new(&data[0], 2));
+        return self.write_full(Slice[u8].new(&data[0], 2));
     }
 
-    pub func write_u16_le(mut self, value: u16) -> usize except Error {
+    pub func write_u16_le(mut self, value: u16) -> void except Error {
         var data = numeric.u16_to_bytes_le(value);
-        return self.write(Slice[u8].new(&data[0], 2));
+        return self.write_full(Slice[u8].new(&data[0], 2));
     }
 
-    pub func write_u16_native(mut self, value: u16) -> usize except Error {
-        return self.write(Slice[u8].new(&value as *u8, 2));
+    pub func write_u16_native(mut self, value: u16) -> void except Error {
+        return self.write_full(Slice[u8].new(&value as *u8, 2));
     }
 
-    pub func write_u32_be(mut self, value: u32) -> usize except Error {
+    pub func write_u32_be(mut self, value: u32) -> void except Error {
         var data = numeric.u32_to_bytes_be(value);
-        return self.write(Slice[u8].new(&data[0], 4));
+        return self.write_full(Slice[u8].new(&data[0], 4));
     }
 
-    pub func write_u32_le(mut self, value: u32) -> usize except Error {
+    pub func write_u32_le(mut self, value: u32) -> void except Error {
         var data = numeric.u32_to_bytes_le(value);
-        return self.write(Slice[u8].new(&data[0], 4));
+        return self.write_full(Slice[u8].new(&data[0], 4));
     }
 
-    pub func write_u32_native(mut self, value: u32) -> usize except Error {
-        return self.write(Slice[u8].new(&value as *u8, 4));
+    pub func write_u32_native(mut self, value: u32) -> void except Error {
+        return self.write_full(Slice[u8].new(&value as *u8, 4));
     }
 
-    pub func write_u64_be(mut self, value: u64) -> usize except Error {
+    pub func write_u64_be(mut self, value: u64) -> void except Error {
         var data = numeric.u64_to_bytes_be(value);
-        return self.write(Slice[u8].new(&data[0], 8));
+        return self.write_full(Slice[u8].new(&data[0], 8));
     }
 
-    pub func write_u64_le(mut self, value: u64) -> usize except Error {
+    pub func write_u64_le(mut self, value: u64) -> void except Error {
         var data = numeric.u64_to_bytes_le(value);
-        return self.write(Slice[u8].new(&data[0], 8));
+        return self.write_full(Slice[u8].new(&data[0], 8));
     }
 
-    pub func write_u64_native(mut self, value: u64) -> usize except Error {
-        return self.write(Slice[u8].new(&value as *u8, 8));
+    pub func write_u64_native(mut self, value: u64) -> void except Error {
+        return self.write_full(Slice[u8].new(&value as *u8, 8));
     }
 
-    pub func write_string(mut self, string: StringSlice) -> usize except Error {
-        return self.write(Slice[u8].new(string.data, string.length));
+    pub func write_string(mut self, string: StringSlice) -> void except Error {
+        return self.write_full(Slice[u8].new(string.data, string.length));
     }
 
-    pub func write_cstring(mut self, data: *u8) -> usize except Error {
+    pub func write_cstring(mut self, data: *u8) -> void except Error {
         var length = c.strlen(data);
-        return self.write(Slice[u8].new(data, length));
+        return self.write_full(Slice[u8].new(data, length));
     }
 }
 
