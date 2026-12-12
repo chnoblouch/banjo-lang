@@ -57,6 +57,13 @@ struct StringSlice: Compare[StringSlice], ToString, ToRepr {
         return self.length;
     }
 
+    pub func as_bytes(self) -> Slice[u8] {
+        return Slice[u8] {
+            data: self.data as *u8,
+            length: self.length,
+        };
+    }
+
     pub func at(self, index: usize) -> char {
         if index >= self.length {
             panic_string_out_of_bounds(index, self.length);
